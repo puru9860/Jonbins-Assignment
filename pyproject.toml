@@ -1,0 +1,11 @@
+[project]
+name = "budget-agent"
+version = "0.1.0"
+description = "Resource-constrained ReAct agent with a hard LLM call/cost budget"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "ddgs>=6.0.0",
+    "litellm>=1.40.0",
+    "python-dotenv>=1.0.0",
+]
