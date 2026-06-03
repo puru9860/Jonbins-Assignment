@@ -20,6 +20,7 @@ class Config:
 
     max_iterations: int
     tool_timeout_s: float
+    max_observation_chars: int
     min_output_tokens: int
 
 
@@ -33,5 +34,6 @@ def load_config() -> Config:
         price_per_1k_output=float(os.getenv("PRICE_PER_1K_OUTPUT", 0.01)),
         max_iterations=int(os.getenv("MAX_ITERATIONS", 25)),
         tool_timeout_s=float(os.getenv("TOOL_TIMEOUT_S", 15.0)),
+        max_observation_chars=int(os.getenv("MAX_OBSERVATION_CHARS", 2000)),
         min_output_tokens=int(os.getenv("MIN_OUTPUT_TOKENS", 64)),
     )

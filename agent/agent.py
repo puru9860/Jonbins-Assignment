@@ -3,27 +3,12 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 
+from . import prompts
 from .config import Config
 from .llm_client import LLMClient
-
-JSON_FORMAT = {"type": "json_object"}
-
-SYSTEM_PROMPT = """You are a ReAct agent. You solve a task by reasoning step by step \
-and then giving a final answer.
-
-On every turn respond with ONLY a JSON object, no prose around it:
-
-  {
-    "thought": "<your reasoning about what to do next>",
-    "action": "<one of: continue, finish>",
-    "answer": "<final answer — required only when action is 'finish'>"
-  }
-
-Rules:
-- Use "continue" to think another step.
-- Use "finish" with a complete "answer" as soon as you can answer. Don't pad with extra steps."""
-
-CONTINUE_PROMPT = "Noted. Continue, or finish if you can now answer."
+from .prompts import SYSTEM_TEMPLATE
+from .tools.base import Tool
+from .tools.registry import ToolRegistry
 
 
 @dataclass
@@ -31,7 +16,9 @@ class Step:
     n: int
     thought: str | None
     action: str | None
+    args: dict | None
     answer: str | None
+    observation: str | None
 
 
 @dataclass
@@ -60,31 +47,53 @@ def _parse(text: str | None) -> dict:
 
 
 class Agent:
-    def __init__(self, config: Config, llm: LLMClient | None = None):
+    def __init__(
+        self,
+        config: Config,
+        tools: list[Tool] | None = None,
+        llm: LLMClient | None = None,
+    ):
         self.config = config
         self.llm = llm or LLMClient(config)
+        self.registry = ToolRegistry(config.tool_timeout_s)
+        for tool in tools or []:
+            self.registry.register(tool)
+
+    def _actions(self) -> list[str]:
+        return self.registry.names() + ["finish"]
+
+    def _system_prompt(self) -> str:
+        return SYSTEM_TEMPLATE.format(
+            tool_catalog=self.registry.catalog(),
+            action_list=", ".join(self._actions()),
+        )
 
     def run(self, task: str) -> Result:
         messages = [
-            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "system", "content": self._system_prompt()},
             {"role": "user", "content": f"Task: {task}"},
         ]
         result = Result(task=task)
+        response_format = prompts.response_format(self._actions())
 
         for n in range(1, self.config.max_iterations + 1):
-            res = self.llm.complete(messages, response_format=JSON_FORMAT)
+            res = self.llm.complete(messages, response_format=response_format)
             result.llm_calls += 1
 
+            print(res.text)
             parsed = _parse(res.text)
             action = (parsed.get("action") or "finish").lower()
-            result.steps.append(
-                Step(
-                    n=n,
-                    thought=parsed.get("thought"),
-                    action=action,
-                    answer=parsed.get("answer"),
-                )
+            args = parsed.get("args") if isinstance(parsed.get("args"), dict) else {}
+
+            step = Step(
+                n=n,
+                thought=parsed.get("thought"),
+                action=action,
+                args=args,
+                answer=parsed.get("answer"),
+                observation=None,
             )
+            result.steps.append(step)
             messages.append({"role": "assistant", "content": res.text or ""})
 
             if action == "finish":
@@ -92,8 +101,18 @@ class Agent:
                 result.stop_reason = "finished"
                 return result
 
-            messages.append({"role": "user", "content": CONTINUE_PROMPT})
+            step.observation = self._observe(action, args)
+            messages.append({"role": "user", "content": step.observation})
 
         result.stop_reason = "max_iterations"
         result.answer = result.steps[-1].thought if result.steps else None
         return result
+
+    def _observe(self, action: str, args: dict) -> str:
+        if action not in self.registry.names():
+            valid = ", ".join(self._actions())
+            return f"Observation: unknown action '{action}'. Valid actions: {valid}."
+        tool_result = self.registry.execute(action, args)
+        if not tool_result.ok:
+            return f"Observation: tool error: {tool_result.error}"
+        return f"Observation:\n{tool_result.output[:self.config.max_observation_chars]}"
