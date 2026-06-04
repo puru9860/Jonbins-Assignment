@@ -21,11 +21,11 @@ class Config:
     max_iterations: int
     tool_timeout_s: float
     max_observation_chars: int
+    max_output_tokens: int
     min_output_tokens: int
 
 
 def load_config() -> Config:
-
     return Config(
         model=os.getenv("LLM_MODEL", "groq/llama-3.3-70b-versatile"),
         max_llm_calls=int(os.getenv("MAX_LLM_CALLS", 10)),
@@ -35,5 +35,6 @@ def load_config() -> Config:
         max_iterations=int(os.getenv("MAX_ITERATIONS", 25)),
         tool_timeout_s=float(os.getenv("TOOL_TIMEOUT_S", 15.0)),
         max_observation_chars=int(os.getenv("MAX_OBSERVATION_CHARS", 2000)),
+        max_output_tokens=int(os.getenv("MAX_OUTPUT_TOKENS", 1024)),
         min_output_tokens=int(os.getenv("MIN_OUTPUT_TOKENS", 64)),
     )

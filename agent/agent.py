@@ -4,6 +4,7 @@ import json
 from dataclasses import dataclass, field
 
 from . import prompts
+from .budget import BudgetEnforcer, BudgetError
 from .config import Config
 from .llm_client import LLMClient
 from .prompts import SYSTEM_TEMPLATE
@@ -27,6 +28,7 @@ class Result:
     answer: str | None = None
     steps: list[Step] = field(default_factory=list)
     llm_calls: int = 0
+    total_cost: float = 0.0
     stop_reason: str = "unfinished"
 
 
@@ -47,6 +49,8 @@ def _parse(text: str | None) -> dict:
 
 
 class Agent:
+    """ReAct agent: loops the LLM over think/act/observe until it finishes or a limit hits."""
+
     def __init__(
         self,
         config: Config,
@@ -69,18 +73,30 @@ class Agent:
         )
 
     def run(self, task: str) -> Result:
+        """Run the loop on a task until it finishes or hits a budget/iteration limit."""
         messages = [
             {"role": "system", "content": self._system_prompt()},
             {"role": "user", "content": f"Task: {task}"},
         ]
         result = Result(task=task)
         response_format = prompts.response_format(self._actions())
+        budget = BudgetEnforcer(self.config, self.llm)
 
         for n in range(1, self.config.max_iterations + 1):
-            res = self.llm.complete(messages, response_format=response_format)
-            result.llm_calls += 1
+            try:
+                max_tokens = budget.budget_check(messages)
+            except BudgetError as exc:
+                result.stop_reason = f"budget: {exc}"
+                result.answer = result.steps[-1].thought if result.steps else None
+                return result
 
-            print(res.text)
+            res = self.llm.complete(
+                messages, max_tokens=max_tokens, response_format=response_format
+            )
+            budget.record(res.input_tokens, res.output_tokens)
+            result.llm_calls = budget.calls
+            result.total_cost = budget.cost
+
             parsed = _parse(res.text)
             action = (parsed.get("action") or "finish").lower()
             args = parsed.get("args") if isinstance(parsed.get("args"), dict) else {}
@@ -109,6 +125,7 @@ class Agent:
         return result
 
     def _observe(self, action: str, args: dict) -> str:
+        """Run a tool action and return the output."""
         if action not in self.registry.names():
             valid = ", ".join(self._actions())
             return f"Observation: unknown action '{action}'. Valid actions: {valid}."

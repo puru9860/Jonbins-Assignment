@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 import litellm
-from litellm import completion
+from litellm import completion, token_counter
 
 from .config import Config
 
@@ -20,8 +20,17 @@ class LLMResult:
 
 
 class LLMClient:
+    """litellm wrapper with token counting and cost estimation."""
+
     def __init__(self, config: Config):
         self.config = config
+
+    def count_input_tokens(self, messages: list[dict]) -> int:
+        return token_counter(model=self.config.model, messages=messages)
+
+    def estimate_cost(self, input_tokens: int, output_tokens: int) -> float:
+        c = self.config
+        return (input_tokens * c.price_per_1k_input + output_tokens * c.price_per_1k_output) / 1000
 
     def complete(
         self,
@@ -29,6 +38,7 @@ class LLMClient:
         max_tokens: int | None = None,
         response_format: dict | None = None,
     ) -> LLMResult:
+        """Call the model and return the result with token usage."""
         resp = completion(
             model=self.config.model,
             messages=messages,

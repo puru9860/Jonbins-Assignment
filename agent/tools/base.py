@@ -14,6 +14,8 @@ class ToolResult:
 
 
 class Tool(ABC):
+    """Base class for tools: declares a schema and runs under a timeout."""
+
     name: str
     description: str
     parameters: dict         
