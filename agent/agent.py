@@ -7,7 +7,7 @@ from . import prompts
 from .budget import BudgetEnforcer, BudgetError
 from .config import Config
 from .llm_client import LLMClient
-from .prompts import SYSTEM_TEMPLATE
+from .prompts import PROGRESS_NUDGE, REPLAN_PROMPT, SYSTEM_TEMPLATE
 from .tools.base import Tool
 from .tools.registry import ToolRegistry
 
@@ -20,6 +20,7 @@ class Step:
     args: dict | None
     answer: str | None
     observation: str | None
+    replanned: bool = False
 
 
 @dataclass
@@ -30,6 +31,11 @@ class Result:
     llm_calls: int = 0
     total_cost: float = 0.0
     stop_reason: str = "unfinished"
+
+
+def _tool_call_key(action: str, args: dict) -> str:
+    """Identity of a tool call, used to detect a blind retry."""
+    return action + "|" + json.dumps(args, sort_keys=True, default=str)
 
 
 def _parse(text: str | None) -> dict:
@@ -81,6 +87,7 @@ class Agent:
         result = Result(task=task)
         response_format = prompts.response_format(self._actions())
         budget = BudgetEnforcer(self.config, self.llm)
+        seen: set[str] = set()
 
         for n in range(1, self.config.max_iterations + 1):
             try:
@@ -117,7 +124,19 @@ class Agent:
                 result.stop_reason = "finished"
                 return result
 
-            step.observation = self._observe(action, args)
+            # Replanning guard: refuse to blindly re-run an identical tool call.
+            key = _tool_call_key(action, args)
+            if key in seen:
+                step.replanned = True
+                step.observation = REPLAN_PROMPT
+            else:
+                seen.add(key)
+                observation = self._observe(action, args)
+                # The model said it's stuck — nudge it to change tack (no abort;
+                # the budget/iteration cap is the real terminator).
+                if parsed.get("making_progress") is False:
+                    observation += "\n" + PROGRESS_NUDGE
+                step.observation = observation
             messages.append({"role": "user", "content": step.observation})
 
         result.stop_reason = "max_iterations"
