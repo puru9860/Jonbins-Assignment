@@ -4,6 +4,7 @@ from agent.config import load_config
 from agent.agent import Agent
 from agent.tools.code_execution import CodeExecution
 from agent.tools.web_search import WebSearch
+from agent.tools.webpage_reader import WebpageReader
 
 
 def print_result(result) -> None:
@@ -11,7 +12,8 @@ def print_result(result) -> None:
     print(f"\nTask: {result.task}\n")
     print("--- reasoning trace ---")
     for step in result.steps:
-        print(f"\n[step {step.n}] action={step.action}")
+        marker = "  <-- replan triggered" if step.replanned else ""
+        print(f"\n[step {step.n}] action={step.action}{marker}")
         if step.thought:
             print(f"  thought: {step.thought}")
         if step.observation:
@@ -30,7 +32,7 @@ def main(argv: list[str]) -> int:
         return 1
 
     task = " ".join(argv)
-    agent = Agent(load_config(), tools=[WebSearch(), CodeExecution()])
+    agent = Agent(load_config(), tools=[WebSearch(), CodeExecution(), WebpageReader()])
     print_result(agent.run(task))
     return 0
 
