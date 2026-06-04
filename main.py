@@ -2,6 +2,7 @@ import sys
 
 from agent.config import load_config
 from agent.agent import Agent
+from agent.tools.code_execution import CodeExecution
 from agent.tools.web_search import WebSearch
 
 
@@ -29,7 +30,7 @@ def main(argv: list[str]) -> int:
         return 1
 
     task = " ".join(argv)
-    agent = Agent(load_config(), tools=[WebSearch()])
+    agent = Agent(load_config(), tools=[WebSearch(), CodeExecution()])
     print_result(agent.run(task))
     return 0
 
