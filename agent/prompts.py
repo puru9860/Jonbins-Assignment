@@ -1,5 +1,7 @@
-SYSTEM_TEMPLATE = """You are a ReAct agent. You solve a task by alternating between \
+SYSTEM_PROMPT = """You are a ReAct agent. You solve a task by alternating between \
 thinking, optionally calling a tool, and finally answering.
+
+Today's date is {today}.
 
 Available tools:
 {tool_catalog}

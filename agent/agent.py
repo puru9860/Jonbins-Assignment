@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
+from datetime import datetime
 
 from . import prompts
 from .budget import BudgetEnforcer, BudgetError
@@ -73,7 +74,8 @@ class Agent:
         return self.registry.names() + ["finish"]
 
     def _system_prompt(self) -> str:
-        return SYSTEM_TEMPLATE.format(
+        return prompts.SYSTEM_PROMPT.format(
+            today=datetime.now().strftime("%Y-%m-%d"),
             tool_catalog=self.registry.catalog(),
             action_list=", ".join(self._actions()),
         )
