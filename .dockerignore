@@ -1,0 +1,11 @@
+.venv
+.git
+.gitignore
+__pycache__
+*.pyc
+.env
+*.ipynb
+.ipynb_checkpoints
+PLAN.md
+assignment.md
+instruction.md
