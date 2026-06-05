@@ -46,10 +46,22 @@ if task:
             elif error is not None:
                 st.chat_message("assistant").error(f"Agent failed: {error}")
             elif result is not None:
-                st.chat_message("assistant").write(result.answer or "_(no answer)_")
-                st.caption(
-                    f"stop: {result.stop_reason} · {result.llm_calls} LLM call(s) · "
-                    f"simulated cost ${result.total_cost:.4f}"
+                msg = st.chat_message("assistant")
+                msg.write(result.answer or "_(no answer)_")
+                reason = result.stop_reason
+                if reason == "finished":
+                    msg.success("Stopped: finished — agent answered the task.")
+                elif reason == "max_iterations":
+                    msg.warning(
+                        f"Stopped: reached the iteration cap ({cfg.max_iterations} steps) "
+                        "before finishing."
+                    )
+                elif reason.startswith("budget:"):
+                    msg.warning(f"Stopped: budget limit — {reason.split('budget:', 1)[1].strip()}")
+                else:
+                    msg.warning(f"Stopped: {reason}")
+                msg.caption(
+                    f"{result.llm_calls} LLM call(s) · simulated cost ${result.total_cost:.4f}"
                 )
 
     def render(step):
