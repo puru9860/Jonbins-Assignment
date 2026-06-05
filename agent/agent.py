@@ -8,7 +8,7 @@ from . import prompts
 from .budget import BudgetEnforcer, BudgetError
 from .config import Config
 from .llm_client import LLMClient
-from .prompts import PROGRESS_NUDGE, REPLAN_PROMPT, SYSTEM_TEMPLATE
+from .prompts import SYSTEM_PROMPT, REPLAN_PROMPT
 from .tools.base import Tool
 from .tools.registry import ToolRegistry
 
@@ -74,7 +74,7 @@ class Agent:
         return self.registry.names() + ["finish"]
 
     def _system_prompt(self) -> str:
-        return prompts.SYSTEM_PROMPT.format(
+        return SYSTEM_PROMPT.format(
             today=datetime.now().strftime("%Y-%m-%d"),
             tool_catalog=self.registry.catalog(),
             action_list=", ".join(self._actions()),
@@ -133,12 +133,7 @@ class Agent:
                 step.observation = REPLAN_PROMPT
             else:
                 seen.add(key)
-                observation = self._observe(action, args)
-                # The model said it's stuck — nudge it to change tack (no abort;
-                # the budget/iteration cap is the real terminator).
-                if parsed.get("making_progress") is False:
-                    observation += "\n" + PROGRESS_NUDGE
-                step.observation = observation
+                step.observation = self._observe(action, args)
             messages.append({"role": "user", "content": step.observation})
 
         result.stop_reason = "max_iterations"

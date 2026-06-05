@@ -13,7 +13,7 @@ class CodeExecution(Tool):
     description = (
         "Execute a Python 3 snippet in an isolated subprocess and return its "
         "stdout, stderr, and exit code. Use for calculations, data wrangling, or "
-        "checking logic. Print what you want to see; there is no network access."
+        "checking logic. Print what you want to see."
     )
     parameters = {
         "type": "object",

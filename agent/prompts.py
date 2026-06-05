@@ -36,11 +36,6 @@ REPLAN_PROMPT = (
     "the arguments, or finish with what you already know."
 )
 
-PROGRESS_NUDGE = (
-    "Note: you reported you are not making progress. Try a different tool or different "
-    "arguments than before, or finish with what you already have."
-)
-
 
 def response_format(actions: list[str]) -> dict:
     """JSON-schema-constrained output so the envelope shape is enforced by the
