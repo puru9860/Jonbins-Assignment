@@ -27,7 +27,7 @@ class Config:
 
 def load_config() -> Config:
     return Config(
-        model=os.getenv("LLM_MODEL", "groq/llama-3.3-70b-versatile"),
+        model=os.getenv("LLM_MODEL", "nvidia_nim/nvidia/nemotron-3-nano-30b-a3b"),
         max_llm_calls=int(os.getenv("MAX_LLM_CALLS", 10)),
         max_cost_usd=float(os.getenv("MAX_COST_USD", 0.20)),
         price_per_1k_input=float(os.getenv("PRICE_PER_1K_INPUT", 0.01)),
