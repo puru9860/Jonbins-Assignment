@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 
@@ -80,7 +81,7 @@ class Agent:
             action_list=", ".join(self._actions()),
         )
 
-    def run(self, task: str) -> Result:
+    def run(self, task: str, on_step: Callable[[Step], None] | None = None) -> Result:
         """Run the loop on a task until it finishes or hits a budget/iteration limit."""
         messages = [
             {"role": "system", "content": self._system_prompt()},
@@ -124,6 +125,8 @@ class Agent:
             if action == "finish":
                 result.answer = parsed.get("answer")
                 result.stop_reason = "finished"
+                if on_step:
+                    on_step(step)
                 return result
 
             # Replanning guard: refuse to blindly re-run an identical tool call.
@@ -135,6 +138,8 @@ class Agent:
                 seen.add(key)
                 step.observation = self._observe(action, args)
             messages.append({"role": "user", "content": step.observation})
+            if on_step:
+                on_step(step)
 
         result.stop_reason = "max_iterations"
         result.answer = result.steps[-1].thought if result.steps else None
