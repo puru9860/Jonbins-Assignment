@@ -45,4 +45,9 @@ class CodeExecution(Tool):
             parts.append(f"[stderr]\n{proc.stderr.strip()}")
         if proc.returncode != 0:
             parts.append(f"[exit code {proc.returncode}]")
-        return "\n".join(parts) if parts else "(no output)"
+        if parts:
+            return "\n".join(parts)
+        return (
+            "(no output) the code ran without error but printed nothing. "
+            "Wrap the value you want to see in print()."
+        )
