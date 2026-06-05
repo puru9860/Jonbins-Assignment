@@ -41,19 +41,31 @@ def _tool_call_key(action: str, args: dict) -> str:
 
 
 def _parse(text: str | None) -> dict:
-    """Parse JSON object from the model's response"""
+    """Parse the model's JSON envelope, tolerating prose around it or a doubly-wrapped object."""
     if not text:
         return {"thought": None, "action": "finish", "answer": ""}
+    obj = None
     try:
-        return json.loads(text)
+        obj = json.loads(text)
     except json.JSONDecodeError:
         start, end = text.find("{"), text.rfind("}")
         if start != -1 and end > start:
             try:
-                return json.loads(text[start : end + 1])
+                obj = json.loads(text[start : end + 1])
             except json.JSONDecodeError:
                 pass
+    if not isinstance(obj, dict):
         return {"thought": text, "action": "finish", "answer": text}
+    # Some models nest the whole envelope inside "thought" — unwrap it once.
+    inner = obj.get("thought")
+    if isinstance(inner, str) and '"action"' in inner:
+        try:
+            nested = json.loads(inner)
+            if isinstance(nested, dict) and "action" in nested:
+                return nested
+        except json.JSONDecodeError:
+            pass
+    return obj
 
 
 class Agent:
@@ -123,7 +135,8 @@ class Agent:
             messages.append({"role": "assistant", "content": res.text or ""})
 
             if action == "finish":
-                result.answer = parsed.get("answer")
+                # Fall back to the thought when the model finishes without an answer.
+                result.answer = parsed.get("answer") or parsed.get("thought")
                 result.stop_reason = "finished"
                 if on_step:
                     on_step(step)
