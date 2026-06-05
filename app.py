@@ -6,8 +6,8 @@ from agent.tools.code_execution import CodeExecution
 from agent.tools.web_search import WebSearch
 from agent.tools.webpage_reader import WebpageReader
 
-st.set_page_config(page_title="Budget Agent", page_icon="🤖")
-st.title("Budget Agent")
+st.set_page_config(page_title="Resource-Constrained Agent", page_icon="🤖")
+st.title("Resource-Constrained Agent")
 
 cfg = load_config()
 with st.sidebar:

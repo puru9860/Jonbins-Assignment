@@ -1,11 +1,15 @@
 [project]
-name = "budget-agent"
+name = "resource-constrained-agent"
 version = "0.1.0"
 description = "Resource-constrained ReAct agent with a hard LLM call/cost budget"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "ddgs>=6.0.0",
+    "httpx>=0.28.1",
+    "jupyter>=1.1.1",
     "litellm>=1.40.0",
     "python-dotenv>=1.0.0",
+    "streamlit>=1.58.0",
+    "trafilatura>=2.0.0",
 ]
